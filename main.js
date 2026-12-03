@@ -75,6 +75,7 @@
         cardStyle: 'glass',
         headerStyle: 'ribbon',
         frameStyle: 'thin',
+        swapSides: false,
       },
       character: {
         position: 'right',
@@ -470,7 +471,7 @@
     const cards = ['glass', 'clay', 'neubrutal', 'cyber', 'ticket', 'editorial', 'rpg', 'pixel'];
     const headers = ['banner', 'ribbon', 'minimal', 'cyberbar', 'rpgbar', 'pixelbar'];
     const frames = ['thin', 'double', 'corner', 'stitch', 'rpg', 'pixel', 'none'];
-    const fonts = ['pop', 'cool', 'cyber', 'elegant', 'hand', 'pixel'];
+    const fonts = ['pop', 'cool', 'cyber', 'elegant', 'hand', 'pixel', 'kawaii', 'impact', 'brush', 'pencil', 'retrojp', 'stylish'];
 
     state.activeThemeId = '';
     state.bg.useCustomColors = false;
@@ -1008,6 +1009,26 @@
       btn.addEventListener('click', () => setFlashiness(btn.dataset.flash));
     });
 
+    // イラストとスケジュールの配置を左右入れ替え
+    const swapLayout = () => {
+      if (state.character.position === 'right') {
+        state.character.position = 'left';
+        state.character.offsetX = -state.character.offsetX;
+        showToast('イラスト（左）とスケジュール（右）を入れ替えました');
+      } else if (state.character.position === 'left') {
+        state.character.position = 'right';
+        state.character.offsetX = -state.character.offsetX;
+        showToast('スケジュール（左）とイラスト（右）を入れ替えました');
+      } else {
+        state.layout.swapSides = !state.layout.swapSides;
+        showToast('左右のスケジュール列を入れ替えました');
+      }
+      syncFormFromState();
+      render({ immediateHistory: true });
+    };
+    document.getElementById('swapLayoutBtn').addEventListener('click', swapLayout);
+    document.getElementById('swapLayoutBtn2').addEventListener('click', swapLayout);
+
     // おまかせミックス
     document.getElementById('shuffleMixBtn').addEventListener('click', shuffleDesignMix);
     document.getElementById('shuffleMixBtn2').addEventListener('click', shuffleDesignMix);
@@ -1017,7 +1038,16 @@
     bindChoiceGroup('#cardStyleGroup', 'style', (v) => { state.layout.cardStyle = v; });
     bindChoiceGroup('#headerStyleGroup', 'header', (v) => { state.layout.headerStyle = v; });
     bindChoiceGroup('#frameStyleGroup', 'frame', (v) => { state.layout.frameStyle = v; });
-    bindChoiceGroup('#fontStyleGroup', 'font', (v) => { state.meta.fontStyle = v; });
+    bindChoiceGroup('#fontStyleGroup', 'font', (v) => {
+      state.meta.fontStyle = v;
+      if (document.fonts && document.fonts.load && window.FONT_PAIRS && window.FONT_PAIRS[v]) {
+        const pair = window.FONT_PAIRS[v];
+        Promise.all([
+          document.fonts.load(`700 36px ${pair.display}`),
+          document.fonts.load(`700 28px ${pair.body}`),
+        ]).then(() => render({ skipSave: true, skipHistory: true })).catch(() => {});
+      }
+    });
     bindChoiceGroup('#textureStyleGroup', 'texture', (v) => { state.bg.texture = v; });
     bindChoiceGroup('#bgStyleGroup', 'bgstyle', (v) => { state.bg.bgStyle = v; });
     bindChoiceGroup('#titleStyleGroup', 'titlestyle', (v) => { state.meta.titleStyle = v; });

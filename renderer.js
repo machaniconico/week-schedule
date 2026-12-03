@@ -75,7 +75,32 @@
       display: '"DotGothic16", "Press Start 2P", monospace',
       body: '"DotGothic16", "M PLUS Rounded 1c", monospace',
     },
+    kawaii: {
+      display: '"Cherry Bomb One", "Kiwi Maru", "M PLUS Rounded 1c", cursive',
+      body: '"Kiwi Maru", "M PLUS Rounded 1c", sans-serif',
+    },
+    impact: {
+      display: '"Bungee", "Dela Gothic One", "Noto Sans JP", sans-serif',
+      body: '"Dela Gothic One", "Noto Sans JP", sans-serif',
+    },
+    brush: {
+      display: '"Kaisei Decol", "Yuji Syuku", "Shippori Mincho", serif',
+      body: '"Yuji Syuku", "Shippori Mincho", serif',
+    },
+    pencil: {
+      display: '"Patrick Hand", "Yomogi", "Zen Maru Gothic", cursive',
+      body: '"Yomogi", "Zen Maru Gothic", sans-serif',
+    },
+    retrojp: {
+      display: '"Righteous", "Reggae One", "Noto Sans JP", sans-serif',
+      body: '"Reggae One", "Noto Sans JP", sans-serif',
+    },
+    stylish: {
+      display: '"Cinzel", "Zen Kurenaido", "Shippori Mincho", serif',
+      body: '"Zen Kurenaido", "Shippori Mincho", sans-serif',
+    },
   };
+  window.FONT_PAIRS = FONT_PAIRS;
 
   function getFonts(style) {
     return FONT_PAIRS[style] || FONT_PAIRS.pop;
@@ -591,7 +616,7 @@
   // 2. 立ち絵＋背後オーラ＋足元フェード＋ネームプレート
   let stickerCanvas = null;
   let fadeCanvas = null;
-  function drawCharacter(ctx, state, pal, assets, W, H, aspect) {
+  function drawCharacter(ctx, state, pal, assets, W, H, aspect, pixelScale = 1) {
     const ch = state.character;
     if (ch.position === 'none') return;
 
@@ -688,11 +713,12 @@
     const dw = img.width * scale;
     const dh = img.height * scale;
 
-    // 足元フェード処理用ソース生成
+    // 足元フェード処理用ソース生成（4K出力時は pixelScale で高解像度維持）
     let drawSrc = img;
     if (ch.bottomFade) {
-      const fw = Math.max(1, Math.ceil(dw));
-      const fh = Math.max(1, Math.ceil(dh));
+      const ps = Math.max(1, Math.min(2, pixelScale));
+      const fw = Math.max(1, Math.ceil(dw * ps));
+      const fh = Math.max(1, Math.ceil(dh * ps));
       if (!fadeCanvas) fadeCanvas = document.createElement('canvas');
       if (fadeCanvas.width !== fw || fadeCanvas.height !== fh) {
         fadeCanvas.width = fw;
@@ -1601,7 +1627,7 @@
     drawBackground(ctx, state, pal, assets, W, H);
 
     // 2. 立ち絵
-    drawCharacter(ctx, state, pal, assets, W, H, aspect);
+    drawCharacter(ctx, state, pal, assets, W, H, aspect, outW / W);
 
     // 3. アスペクト比＆構図別レイアウト
     const pos = state.character.position;
@@ -1668,13 +1694,16 @@
       const colW = (fullW - gapX) / 2;
       const rowH = 178;
       const startY = 192;
+      const swap = Boolean(state.layout.swapSides);
 
       state.days.forEach((day, i) => {
-        const col = i < 4 ? 0 : 1;
+        const baseCol = i < 4 ? 0 : 1;
+        const col = swap ? 1 - baseCol : baseCol;
         const row = i < 4 ? i : i - 4;
         drawDayGridCard(ctx, day, i, state, pal, padX + col * (colW + gapX), startY + row * (rowH + gapY), colW, rowH, false);
       });
-      drawInfoBox(ctx, state, pal, padX + colW + gapX, startY + 3 * (rowH + gapY), colW, rowH);
+      const infoCol = swap ? 0 : 1;
+      drawInfoBox(ctx, state, pal, padX + infoCol * (colW + gapX), startY + 3 * (rowH + gapY), colW, rowH);
       drawFooter(ctx, state, pal, padX, 984, fullW);
     } else if (pos === 'center') {
       const padX = 56;
@@ -1687,14 +1716,15 @@
       const rowH = 176;
       const gapY = 18;
       const startY = 188;
+      const swap = Boolean(state.layout.swapSides);
 
       state.days.forEach((day, i) => {
-        const isLeft = i < 4;
-        const row = isLeft ? i : i - 4;
+        const isLeft = swap ? i >= 4 : i < 4;
+        const row = i < 4 ? i : i - 4;
         const cx = isLeft ? leftX : rightX;
         drawDayGridCard(ctx, day, i, state, pal, cx, startY + row * (rowH + gapY), colW, rowH, true);
       });
-      drawInfoBox(ctx, state, pal, rightX, startY + 3 * (rowH + gapY), colW, rowH);
+      drawInfoBox(ctx, state, pal, swap ? leftX : rightX, startY + 3 * (rowH + gapY), colW, rowH);
       drawFooter(ctx, state, pal, padX, 984, fullW);
     } else {
       const schedW = 1140;
