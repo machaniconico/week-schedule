@@ -793,10 +793,146 @@
       return false;
     };
 
+    const hitTextBox = (px, py) => {
+      const boxes = window.SCHEDULE_HITBOXES || [];
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) return b;
+      }
+      return null;
+    };
+
+    // プレビュー上インライン直接編集
+    const overlay = document.getElementById('inlineEditorOverlay');
+    const overlayInput = document.getElementById('inlineEditorInput');
+    const overlayBadge = document.getElementById('inlineEditorBadge');
+    const overlayDone = document.getElementById('inlineEditorDone');
+    let activeEditBox = null;
+    let origEditValue = '';
+
+    const readBoxValue = (box) => {
+      if (box.kind === 'meta-title') return state.meta.title || '';
+      if (box.kind === 'meta-dateRange') return state.meta.dateRange || '';
+      const d = state.days[box.dayIdx];
+      if (!d) return '';
+      if (box.kind === 'day-title') return d.title || '';
+      if (box.kind === 'day-time') return d.time || '';
+      if (box.kind === 'day-tag') return d.tag || '';
+      if (box.kind === 'day-note') return d.note || '';
+      if (box.kind === 'day-second-time') return (d.secondSlot && d.secondSlot.time) || '';
+      if (box.kind === 'day-second-title') return (d.secondSlot && d.secondSlot.title) || '';
+      return '';
+    };
+
+    const writeBoxValue = (box, val) => {
+      if (box.kind === 'meta-title') {
+        state.meta.title = val;
+        const el = document.getElementById('metaTitle');
+        if (el) el.value = val;
+      } else if (box.kind === 'meta-dateRange') {
+        state.meta.dateRange = val;
+        const el = document.getElementById('metaDateRange');
+        if (el) el.value = val;
+      } else {
+        const d = state.days[box.dayIdx];
+        if (!d) return;
+        const card = document.querySelectorAll('#daysEditor .day-card')[box.dayIdx];
+        if (box.kind === 'day-title') {
+          d.title = val;
+          if (card) card.querySelector('[data-field="title"]').value = val;
+        } else if (box.kind === 'day-time') {
+          d.time = val;
+          if (card) card.querySelector('[data-field="time"]').value = val;
+        } else if (box.kind === 'day-tag') {
+          d.tag = val;
+          if (card) card.querySelector('[data-field="tag"]').value = val;
+        } else if (box.kind === 'day-note') {
+          d.note = val;
+          if (card) card.querySelector('[data-field="note"]').value = val;
+        } else if (box.kind === 'day-second-time') {
+          d.secondSlot.time = val;
+          if (card) card.querySelector('[data-field="secondTime"]').value = val;
+        } else if (box.kind === 'day-second-title') {
+          d.secondSlot.title = val;
+          if (card) card.querySelector('[data-field="secondTitle"]').value = val;
+        }
+      }
+    };
+
+    const closeInlineEditor = (commit = true) => {
+      if (!activeEditBox) return;
+      if (!commit) {
+        writeBoxValue(activeEditBox, origEditValue);
+        render({ skipSave: true, skipHistory: true });
+      } else {
+        saveState();
+        pushHistory(true);
+      }
+      activeEditBox = null;
+      overlay.hidden = true;
+    };
+
+    const openInlineEditor = (box) => {
+      if (!overlay || !overlayInput) return;
+      if (activeEditBox) closeInlineEditor(true);
+      activeEditBox = box;
+      origEditValue = readBoxValue(box);
+
+      const frameRect = canvas.parentElement.getBoundingClientRect();
+      const cRect = canvas.getBoundingClientRect();
+      const { W, H } = window.getLogicalSize ? window.getLogicalSize(state) : { W: 1920, H: 1080 };
+      const scaleX = cRect.width / W;
+      const scaleY = cRect.height / H;
+
+      const left = (cRect.left - frameRect.left) + box.x * scaleX;
+      const top = (cRect.top - frameRect.top) + box.y * scaleY;
+      const width = Math.max(150, Math.min(cRect.width - 16, box.w * scaleX));
+      const height = Math.max(36, box.h * scaleY);
+
+      overlay.style.left = `${Math.max(8, Math.min(frameRect.width - width - 8, left))}px`;
+      overlay.style.top = `${Math.max(24, Math.min(frameRect.height - height - 8, top))}px`;
+      overlay.style.width = `${width}px`;
+      overlay.style.minHeight = `${height}px`;
+      overlayBadge.textContent = `${box.label || '直接編集'} (Enter確定 / Esc取消)`;
+      overlayInput.value = origEditValue;
+      overlay.hidden = false;
+      overlayInput.focus();
+      overlayInput.select();
+    };
+
+    if (overlayInput) {
+      overlayInput.addEventListener('input', () => {
+        if (!activeEditBox) return;
+        writeBoxValue(activeEditBox, overlayInput.value);
+        render({ skipSave: true, skipHistory: true });
+      });
+      overlayInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault();
+          closeInlineEditor(true);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          closeInlineEditor(false);
+        }
+      });
+      overlayInput.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (activeEditBox && document.activeElement !== overlayDone) {
+            closeInlineEditor(true);
+          }
+        }, 120);
+      });
+    }
+    if (overlayDone) {
+      overlayDone.addEventListener('click', () => closeInlineEditor(true));
+    }
+
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
       const pt = toLogical(e);
       const hit = hitStamp(pt.x, pt.y);
       if (hit) {
+        if (activeEditBox) closeInlineEditor(true);
         selectedStampId = hit.id;
         dragging = { kind: 'stamp', stamp: hit, dx: pt.x - hit.x, dy: pt.y - hit.y };
         canvas.setPointerCapture(e.pointerId);
@@ -804,16 +940,31 @@
         syncStampControls();
         render({ skipSave: true });
       } else if (isInCharZone(pt.x, pt.W)) {
+        if (activeEditBox) closeInlineEditor(true);
         selectedStampId = null;
         dragging = { kind: 'char', startX: pt.x, startY: pt.y, origX: state.character.offsetX, origY: state.character.offsetY };
         canvas.setPointerCapture(e.pointerId);
         canvas.classList.add('is-dragging');
         syncStampControls();
         render({ skipSave: true });
-      } else if (selectedStampId) {
-        selectedStampId = null;
-        syncStampControls();
-        render({ skipSave: true });
+      } else {
+        const box = hitTextBox(pt.x, pt.y);
+        if (box) {
+          e.preventDefault();
+          if (selectedStampId) {
+            selectedStampId = null;
+            syncStampControls();
+            render({ skipSave: true });
+          }
+          openInlineEditor(box);
+          return;
+        }
+        if (activeEditBox) closeInlineEditor(true);
+        if (selectedStampId) {
+          selectedStampId = null;
+          syncStampControls();
+          render({ skipSave: true });
+        }
       }
     });
 
@@ -832,7 +983,11 @@
         document.getElementById('charOffsetYVal').textContent = `${state.character.offsetY}px`;
         render({ skipSave: true });
       } else {
-        canvas.classList.toggle('is-draggable', Boolean(hitStamp(pt.x, pt.y) || isInCharZone(pt.x, pt.W)));
+        const isDrag = Boolean(hitStamp(pt.x, pt.y) || isInCharZone(pt.x, pt.W));
+        const hoverBox = isDrag ? null : hitTextBox(pt.x, pt.y);
+        canvas.classList.toggle('is-draggable', isDrag);
+        canvas.classList.toggle('is-editable', Boolean(hoverBox));
+        canvas.title = hoverBox ? `左クリックで直接編集: ${hoverBox.label}` : '';
       }
     });
 

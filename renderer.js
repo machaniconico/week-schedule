@@ -994,11 +994,20 @@
     ctx.restore();
   }
 
-  // 4. ヘッダー4種（banner / ribbon / minimal / cyberbar）
+  let currentHitBoxes = [];
+  window.SCHEDULE_HITBOXES = [];
+
+  function addHitBox(box) {
+    currentHitBoxes.push(box);
+  }
+
+  // 4. ヘッダー6種（banner / ribbon / minimal / cyberbar / rpgbar / pixelbar）
   function drawHeader(ctx, state, pal, x, y, w) {
     const fonts = getFonts(state.meta.fontStyle);
     const hStyle = state.layout.headerStyle || 'banner';
     const h = 112;
+    addHitBox({ kind: 'meta-title', x: x + 20, y: y + 10, w: w * 0.58, h: 58, label: 'タイトル' });
+    addHitBox({ kind: 'meta-dateRange', x: x + w * 0.60, y: y + 18, w: w * 0.38, h: 72, label: '期間' });
     const badgeTextColor = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
     const subParts = [state.meta.vtuberName, state.meta.hashtag].filter(Boolean).join('   /   ');
 
@@ -1293,10 +1302,12 @@
       ctx.fillStyle = pal.ui.offText;
       ctx.font = `800 28px ${fonts.body}`;
       ctx.fillText(day.title || 'おやすみ / OFF', x + 186, y + h / 2 + 1);
+      addHitBox({ kind: 'day-title', dayIdx: idx, x: x + 174, y: y + 14, w: w - 196, h: h - 28, label: `${day.weekday}曜のタイトル` });
       if (day.note) {
         ctx.font = `600 20px ${fonts.body}`;
         ctx.textAlign = 'right';
         ctx.fillText(fitSingleLine(ctx, day.note, 340), x + w - 28, y + h / 2 + 1);
+        addHitBox({ kind: 'day-note', dayIdx: idx, x: x + w - 360, y: y + 14, w: 340, h: h - 28, label: `${day.weekday}曜の補足` });
       }
       ctx.restore();
       return;
@@ -1315,6 +1326,7 @@
       roundRectPath(ctx, infoX, y + 16, 150, 38, 19);
     }
     ctx.fill();
+    addHitBox({ kind: 'day-time', dayIdx: idx, x: infoX, y: y + 12, w: 150, h: 44, label: `${day.weekday}曜の時間` });
 
     ctx.fillStyle = timeFg;
     ctx.font = `800 22px ${fonts.display}`;
@@ -1330,6 +1342,7 @@
       ctx.font = `700 18px ${fonts.body}`;
       ctx.fillText(fitSingleLine(ctx, tagLabel, 134), infoX + 75, y + 76);
     }
+    addHitBox({ kind: 'day-tag', dayIdx: idx, x: infoX, y: y + 58, w: 150, h: 34, label: `${day.weekday}曜のタグ` });
 
     // タイトル＋補足（1日2枠対応＋プラットフォームアイコン対応）
     const contentX = infoX + 174;
@@ -1347,6 +1360,7 @@
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `800 24px ${fonts.body}`;
       ctx.fillText(fitSingleLine(ctx, day.title || '1枠目の予定', contentW), textStartX, y + h * 0.30);
+      addHitBox({ kind: 'day-title', dayIdx: idx, x: contentX, y: y + 8, w: w - (contentX - x) - 20, h: h * 0.44, label: `${day.weekday}曜 1枠目タイトル` });
 
       const s2Time = day.secondSlot.time || '23:00~';
       ctx.fillStyle = pal.ui.headerAccent;
@@ -1357,18 +1371,22 @@
       ctx.fillStyle = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
       ctx.textAlign = 'center';
       ctx.fillText(s2Time, contentX + s2tw / 2, y + h * 0.58 + 15);
+      addHitBox({ kind: 'day-second-time', dayIdx: idx, x: contentX, y: y + h * 0.54, w: s2tw + 4, h: h * 0.40, label: `${day.weekday}曜 2枠目時間` });
 
       ctx.textAlign = 'left';
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `700 22px ${fonts.body}`;
       ctx.fillText(fitSingleLine(ctx, day.secondSlot.title || '2枠目の予定', w - (contentX + s2tw + 12 - x) - 28), contentX + s2tw + 12, y + h * 0.58 + 15);
+      addHitBox({ kind: 'day-second-title', dayIdx: idx, x: contentX + s2tw + 8, y: y + h * 0.54, w: w - (contentX + s2tw + 8 - x) - 20, h: h * 0.40, label: `${day.weekday}曜 2枠目タイトル` });
     } else if (day.note) {
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `800 29px ${fonts.body}`;
       ctx.fillText(fitSingleLine(ctx, day.title || '配信予定', contentW), textStartX, y + h * 0.37);
+      addHitBox({ kind: 'day-title', dayIdx: idx, x: contentX, y: y + 10, w: w - (contentX - x) - 24, h: h * 0.48, label: `${day.weekday}曜のタイトル` });
       ctx.fillStyle = pal.ui.subTextColor;
       ctx.font = `600 20px ${fonts.body}`;
       ctx.fillText(fitSingleLine(ctx, day.note, contentW), textStartX, y + h * 0.74);
+      addHitBox({ kind: 'day-note', dayIdx: idx, x: contentX, y: y + h * 0.58, w: w - (contentX - x) - 24, h: h * 0.36, label: `${day.weekday}曜の補足` });
     } else {
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `800 30px ${fonts.body}`;
@@ -1381,6 +1399,7 @@
         ctx.fillText(lines2[0], textStartX, y + h * 0.34);
         ctx.fillText(lines2[1] || '', textStartX, y + h * 0.69);
       }
+      addHitBox({ kind: 'day-title', dayIdx: idx, x: contentX, y: y + 10, w: w - (contentX - x) - 24, h: h - 20, label: `${day.weekday}曜のタイトル` });
     }
 
     if (isSpecial) {
@@ -1440,6 +1459,7 @@
       ctx.fillStyle = timeFg;
       ctx.textAlign = 'center';
       ctx.fillText(timeText, tx + tw / 2, y + 35);
+      addHitBox({ kind: 'day-time', dayIdx: idx, x: tx, y: y + 12, w: tw, h: 42, label: `${day.weekday}曜の時間` });
 
       const tagLabel = day.tag || (isCollab ? 'コラボ' : isSpecial ? '特別配信' : isTbd ? 'ゲリラ' : '');
       if (tagLabel) {
@@ -1452,6 +1472,7 @@
           ctx.fill();
           ctx.fillStyle = pal.ui.tagText;
           ctx.fillText(tagLabel, tagX + tagW / 2, y + 35);
+          addHitBox({ kind: 'day-tag', dayIdx: idx, x: tagX, y: y + 14, w: tagW, h: 38, label: `${day.weekday}曜のタグ` });
         }
       }
     }
@@ -1468,6 +1489,7 @@
       ctx.fillStyle = pal.ui.offText;
       ctx.font = `800 ${compact ? 26 : 30}px ${fonts.body}`;
       ctx.fillText(day.title || 'おやすみ / OFF', x + 24, y + topH + 52);
+      addHitBox({ kind: 'day-title', dayIdx: idx, x: x + 16, y: y + topH + 14, w: w - 32, h: h - topH - 24, label: `${day.weekday}曜のタイトル` });
       if (day.note) {
         ctx.font = `600 19px ${fonts.body}`;
         ctx.fillText(fitSingleLine(ctx, day.note, w - 48), x + 24, y + topH + 90);
@@ -1483,6 +1505,7 @@
         ctx.fillStyle = pal.ui.textColor;
         ctx.font = `800 ${compact ? 22 : 25}px ${fonts.body}`;
         ctx.fillText(fitSingleLine(ctx, day.title || '1枠目の予定', w - 48 - pfOff), x + 24 + pfOff, y + topH + 38);
+        addHitBox({ kind: 'day-title', dayIdx: idx, x: x + 18, y: y + topH + 14, w: w - 36, h: 46, label: `${day.weekday}曜 1枠目タイトル` });
 
         const s2Time = day.secondSlot.time || '23:00~';
         ctx.fillStyle = pal.ui.headerAccent;
@@ -1493,11 +1516,13 @@
         ctx.fillStyle = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
         ctx.textAlign = 'center';
         ctx.fillText(s2Time, x + 24 + s2tw / 2, y + topH + 80);
+        addHitBox({ kind: 'day-second-time', dayIdx: idx, x: x + 20, y: y + topH + 62, w: s2tw + 8, h: 36, label: `${day.weekday}曜 2枠目時間` });
 
         ctx.textAlign = 'left';
         ctx.fillStyle = pal.ui.textColor;
         ctx.font = `700 ${compact ? 20 : 22}px ${fonts.body}`;
         ctx.fillText(fitSingleLine(ctx, day.secondSlot.title || '2枠目の予定', w - 58 - s2tw), x + 34 + s2tw, y + topH + 80);
+        addHitBox({ kind: 'day-second-title', dayIdx: idx, x: x + 30 + s2tw, y: y + topH + 62, w: w - 48 - s2tw, h: 36, label: `${day.weekday}曜 2枠目タイトル` });
       } else {
         ctx.fillStyle = pal.ui.textColor;
         ctx.font = `800 ${isTight ? 23 : compact ? 25 : 29}px ${fonts.body}`;
@@ -1507,10 +1532,12 @@
         if (lines[1]) {
           ctx.fillText(lines[1], x + 24 + pfOff, line1Y + 32);
         }
+        addHitBox({ kind: 'day-title', dayIdx: idx, x: x + 16, y: y + topH + 12, w: w - 32, h: day.note ? (h - topH - 46) : (h - topH - 20), label: `${day.weekday}曜のタイトル` });
         if (day.note) {
           ctx.fillStyle = pal.ui.subTextColor;
           ctx.font = `600 ${isTight ? 17 : 19}px ${fonts.body}`;
           ctx.fillText(fitSingleLine(ctx, day.note, w - 48), x + 24, y + h - (isTight ? 16 : 22));
+          addHitBox({ kind: 'day-note', dayIdx: idx, x: x + 16, y: y + h - 36, w: w - 32, h: 30, label: `${day.weekday}曜の補足` });
         }
       }
     }
@@ -1619,6 +1646,7 @@
       canvas.height = outH;
     }
 
+    currentHitBoxes = [];
     ctx.save();
     ctx.clearRect(0, 0, outW, outH);
     ctx.scale(outW / W, outH / H);
@@ -1744,6 +1772,7 @@
     // 4. 配信スタンプ（最前面レイヤー）
     drawStamps(ctx, state, pal, assets, options);
 
+    window.SCHEDULE_HITBOXES = currentHitBoxes;
     ctx.restore();
   };
 })();

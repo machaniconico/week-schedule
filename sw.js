@@ -1,5 +1,5 @@
 // Vtuber 週間スケジュール画像メーカー Service Worker (PWAオフライン対応)
-const CACHE_NAME = 'vtuber-week-schedule-v4';
+const CACHE_NAME = 'vtuber-week-schedule-v5';
 const APP_SHELL = [
   './',
   './index.html',

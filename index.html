@@ -52,6 +52,11 @@
     <section class="preview-pane" aria-label="スケジュール画像プレビュー">
       <div class="canvas-frame">
         <canvas id="scheduleCanvas" width="1920" height="1080"></canvas>
+        <div id="inlineEditorOverlay" class="inline-editor-overlay" hidden>
+          <span id="inlineEditorBadge" class="inline-editor-badge">編集</span>
+          <input id="inlineEditorInput" type="text" autocomplete="off" aria-label="プレビュー直接入力">
+          <button id="inlineEditorDone" type="button" class="inline-editor-done" title="確定 (Enter)">✓</button>
+        </div>
       </div>
       <div class="preview-bar">
         <div class="quick-palettes" id="quickPalettes" aria-label="配色クイック切替"></div>
