@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vtuber 週間スケジュール画像メーカー</title>
+  <meta name="description" content="Vtuber・配信者向けの1週間スケジュール画像をブラウザだけで作れる高機能Webアプリ。12配色・8種カード・RPG/レトロ8bit・配信スタンプ・4:5縦長出力対応。">
+  <meta name="theme-color" content="#e84a7f">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vtuber 週間スケジュール画像メーカー">
+  <meta property="og:description" content="立ち絵配置・自動配色・配信スタンプ・1日2枠・X投稿文コピー対応のVtuber向け週間スケジュール画像メーカー。">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=DotGothic16&family=Fredoka:wght@600;700&family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Noto+Sans+JP:wght@500;700;900&family=Orbitron:wght@700;900&family=Playfair+Display:wght@700;900&family=Press+Start+2P&family=Shippori+Mincho:wght@600;800&family=Space+Grotesk:wght@700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">VTUBER</span>
+      <h1>週間スケジュール画像メーカー</h1>
+    </div>
+    <div class="topbar-actions">
+      <div class="history-btns">
+        <button id="undoBtn" class="btn btn-ghost btn-icon" type="button" title="元に戻す (Ctrl+Z)" disabled>↩</button>
+        <button id="redoBtn" class="btn btn-ghost btn-icon" type="button" title="やり直す (Ctrl+Y)" disabled>↪</button>
+      </div>
+      <label class="inline-select" title="出力解像度・比率">
+        <select id="resolution" aria-label="出力サイズ">
+          <option value="1920x1080">16:9 FHD (1920×1080)</option>
+          <option value="1280x720">16:9 HD (1280×720)</option>
+          <option value="1080x1350">4:5 縦長 (1080×1350)</option>
+          <option value="1080x1080">1:1 正方形 (1080×1080)</option>
+        </select>
+      </label>
+      <button id="copyPostBtn" class="btn btn-sub" type="button" title="X(Twitter)投稿用の予定テキストをコピー">X投稿文</button>
+      <button id="copyImageBtn" class="btn btn-sub" type="button" title="スケジュール画像をクリップボードにコピー（そのままXに貼り付け可能）">画像コピー</button>
+      <button id="shareUrlBtn" class="btn btn-ghost" type="button" title="現在の設定を共有URLとしてコピー">URL共有</button>
+      <button id="installPwaBtn" class="btn btn-accent" type="button" hidden>アプリ導入</button>
+      <button id="helpBtn" class="btn btn-ghost btn-icon" type="button" title="使い方・ショートカット (?)">?</button>
+      <button id="downloadBtn" class="btn btn-primary" type="button">PNGダウンロード</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左ペイン：リアルタイムプレビュー -->
+    <section class="preview-pane" aria-label="スケジュール画像プレビュー">
+      <div class="canvas-frame">
+        <canvas id="scheduleCanvas" width="1920" height="1080"></canvas>
+      </div>
+      <div class="preview-bar">
+        <div class="quick-palettes" id="quickPalettes" aria-label="配色クイック切替"></div>
+        <div class="preview-bar-right">
+          <div class="flash-quick" title="装飾の派手さを調整">
+            <span class="flash-quick-label">派手さ</span>
+            <input id="quickFlashiness" type="range" min="0" max="100" step="1" value="50" aria-label="装飾の派手さ">
+            <span id="quickFlashinessBadge" class="flash-badge">標準</span>
+          </div>
+          <button id="shuffleMixBtn" class="btn btn-accent" type="button" title="配色・カード・地紋・フレーム・書体をランダムに組み合わせます">おまかせミックス</button>
+          <button id="quickRerollBtn" class="btn btn-sub" type="button">模様を再配置</button>
+          <span id="statusToast" class="status-toast" role="status" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右ペイン：5タブ式エディタ -->
+    <aside class="editor-pane" aria-label="編集パネル">
+      <nav class="tabs" role="tablist">
+        <button class="tab is-active" role="tab" aria-selected="true" data-tab="design" type="button">デザイン</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="schedule" type="button">予定</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="stamps" type="button">スタンプ</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="character" type="button">立ち絵</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="background" type="button">背景</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="meta" type="button">基本</button>
+      </nav>
+
+      <div class="tab-panels">
+        <!-- タブ1：デザイン（テーマ＆6軸の自由組合せ） -->
+        <section id="panel-design" class="tab-panel is-active" role="tabpanel">
+          <div class="flash-box">
+            <div class="label-between" style="margin-bottom:6px">
+              <label for="flashinessSlider" style="margin:0;font-size:12px;font-weight:700;color:var(--text-sub)">装飾の派手さ</label>
+              <span id="flashinessLabel" class="flash-badge">Lv.2 標準 (50%)</span>
+            </div>
+            <input id="flashinessSlider" type="range" min="0" max="100" step="1" value="50">
+            <div class="flash-ticks" id="flashTicks">
+              <button type="button" data-flash="0">ミニマル</button>
+              <button type="button" data-flash="25">ひかえめ</button>
+              <button type="button" data-flash="50" class="is-active">標準</button>
+              <button type="button" data-flash="75">にぎやか</button>
+              <button type="button" data-flash="100">ド派手</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="label-between">
+              <label>ワンクリック・テーマ</label>
+              <button id="shuffleMixBtn2" type="button" class="link-btn">ランダムに組み合わせる</button>
+            </div>
+            <div id="themeGrid" class="theme-grid"></div>
+          </div>
+
+          <div class="form-group">
+            <label>レイアウト構図（4種）</label>
+            <div class="chip-grid chip-grid-2" id="charPositionGroup">
+              <button type="button" data-pos="right" class="choice-btn is-active">右に立ち絵</button>
+              <button type="button" data-pos="left" class="choice-btn">左に立ち絵</button>
+              <button type="button" data-pos="center" class="choice-btn">中央に立ち絵</button>
+              <button type="button" data-pos="none" class="choice-btn">立ち絵なし(2列)</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>カードデザイン（8種）</label>
+            <div class="chip-grid chip-grid-3" id="cardStyleGroup">
+              <button type="button" data-style="glass" class="choice-btn is-active">グラス</button>
+              <button type="button" data-style="clay" class="choice-btn">クレイ3D</button>
+              <button type="button" data-style="neubrutal" class="choice-btn">ブルータル</button>
+              <button type="button" data-style="cyber" class="choice-btn">サイバーHUD</button>
+              <button type="button" data-style="ticket" class="choice-btn">チケット手帳</button>
+              <button type="button" data-style="editorial" class="choice-btn">マガジン</button>
+              <button type="button" data-style="rpg" class="choice-btn">RPGウィンドウ</button>
+              <button type="button" data-style="pixel" class="choice-btn">レトロドット</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>ヘッダースタイル（6種）</label>
+            <div class="chip-grid chip-grid-3" id="headerStyleGroup">
+              <button type="button" data-header="banner" class="choice-btn is-active">モダン帯</button>
+              <button type="button" data-header="ribbon" class="choice-btn">リボン立体</button>
+              <button type="button" data-header="minimal" class="choice-btn">マガジン見出し</button>
+              <button type="button" data-header="cyberbar" class="choice-btn">サイバーバー</button>
+              <button type="button" data-header="rpgbar" class="choice-btn">RPGバー</button>
+              <button type="button" data-header="pixelbar" class="choice-btn">8bitバー</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>画面フレーム装飾（7種）</label>
+            <div class="chip-grid chip-grid-3" id="frameStyleGroup">
+              <button type="button" data-frame="thin" class="choice-btn is-active">細線</button>
+              <button type="button" data-frame="double" class="choice-btn">ダブル額縁</button>
+              <button type="button" data-frame="corner" class="choice-btn">コーナー枠</button>
+              <button type="button" data-frame="stitch" class="choice-btn">ステッチ</button>
+              <button type="button" data-frame="rpg" class="choice-btn">RPG金枠</button>
+              <button type="button" data-frame="pixel" class="choice-btn">ドット枠</button>
+              <button type="button" data-frame="none" class="choice-btn">なし</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>背景構図＆見出し演出</label>
+            <div class="chip-grid chip-grid-2" id="bgStyleGroup" style="margin-bottom:8px">
+              <button type="button" data-bgstyle="gradient" class="choice-btn is-active">斜めグラデ</button>
+              <button type="button" data-bgstyle="split" class="choice-btn">斜めスプリット</button>
+              <button type="button" data-bgstyle="sunburst" class="choice-btn">サンバースト</button>
+              <button type="button" data-bgstyle="vignette" class="choice-btn">ビネット</button>
+            </div>
+            <div class="chip-grid chip-grid-3" id="titleStyleGroup" style="margin-bottom:8px">
+              <button type="button" data-titlestyle="normal" class="choice-btn is-active">標準文字</button>
+              <button type="button" data-titlestyle="outline" class="choice-btn">袋文字</button>
+              <button type="button" data-titlestyle="gradient" class="choice-btn">グラデ文字</button>
+            </div>
+            <div class="checks-row">
+              <label class="check-chip"><input id="bgWatermark" type="checkbox" checked> 背面タイポ透かし</label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>和欧フォントペア（6種）</label>
+            <div class="chip-grid chip-grid-2" id="fontStyleGroup">
+              <button type="button" data-font="pop" class="choice-btn is-active">ポップ丸 (Fredoka)</button>
+              <button type="button" data-font="cool" class="choice-btn">クール (Space)</button>
+              <button type="button" data-font="cyber" class="choice-btn">サイバー (Orbitron)</button>
+              <button type="button" data-font="elegant" class="choice-btn">上品明朝 (Playfair)</button>
+              <button type="button" data-font="hand" class="choice-btn">手書き丸 (Baloo)</button>
+              <button type="button" data-font="pixel" class="choice-btn">ドット絵 (DotGothic)</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- タブ2：スケジュール -->
+        <section id="panel-schedule" class="tab-panel" role="tabpanel" hidden>
+          <div class="date-helper">
+            <div class="date-helper-row">
+              <label for="weekStartDate">月曜の日付から一括設定</label>
+              <div class="date-helper-controls">
+                <input id="weekStartDate" type="date">
+                <button id="applyDatesBtn" class="btn btn-sub btn-sm" type="button">7日分を自動入力</button>
+              </div>
+            </div>
+          </div>
+          <div id="daysEditor" class="days-editor"></div>
+        </section>
+
+        <!-- タブ3：配信スタンプ配置 -->
+        <section id="panel-stamps" class="tab-panel" role="tabpanel" hidden>
+          <div class="stamp-hint">
+            配置したスタンプは<strong>左のプレビュー画像上で直接ドラッグ移動</strong>できます。
+          </div>
+
+          <div class="form-group">
+            <label>自由テキストスタンプを追加</label>
+            <div class="text-stamp-box">
+              <input id="textStampInput" type="text" maxlength="14" placeholder="例：重大告知！ / 初見歓迎">
+              <div class="text-stamp-row">
+                <select id="textStampStyle">
+                  <option value="sticker">ポップステッカー</option>
+                  <option value="burst">ギザギザ爆弾</option>
+                  <option value="rpg">RPGウィンドウ</option>
+                  <option value="neon">ネオン枠</option>
+                </select>
+                <button id="addTextStampBtn" class="btn btn-primary btn-sm" type="button">追加</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>内蔵配信スタンプを追加（クリックで配置）</label>
+            <div id="builtinStampGrid" class="stamp-palette"></div>
+          </div>
+
+          <div class="form-group">
+            <label>オリジナル配信スタンプ画像を追加（透過PNG推奨）</label>
+            <div class="dropzone dropzone-compact">
+              <span>自分のチャンネルスタンプや推しマーク画像を何個でも追加できます</span>
+              <div class="dropzone-actions">
+                <label class="btn btn-sub btn-sm file-btn">
+                  スタンプ画像を追加
+                  <input id="customStampInput" type="file" accept="image/*" multiple hidden>
+                </label>
+                <button id="clearAllStampsBtn" class="btn btn-ghost btn-sm" type="button">すべて削除</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="selectedStampControls" class="sliders-box" hidden>
+            <div class="label-between" style="margin-bottom:8px">
+              <strong id="selectedStampLabel" style="font-size:12px">選択中のスタンプ</strong>
+              <div class="mini-links">
+                <button id="dupStampBtn" type="button" class="link-btn">複製</button>
+                <button id="delStampBtn" type="button" class="link-btn link-danger">削除</button>
+              </div>
+            </div>
+            <div class="slider-row">
+              <label for="stampSize">サイズ <span id="stampSizeVal">120px</span></label>
+              <input id="stampSize" type="range" min="48" max="340" step="2" value="120">
+            </div>
+            <div class="slider-row">
+              <label for="stampRot">角度 <span id="stampRotVal">0°</span></label>
+              <input id="stampRot" type="range" min="-45" max="45" step="1" value="0">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>配置済みスタンプ一覧</label>
+            <div id="placedStampsList" class="placed-stamps-list"></div>
+          </div>
+        </section>
+
+        <!-- タブ4：基本情報 -->
+        <section id="panel-meta" class="tab-panel" role="tabpanel" hidden>
+          <div class="form-group">
+            <label for="metaTitle">タイトル</label>
+            <input id="metaTitle" type="text" placeholder="WEEKLY SCHEDULE">
+          </div>
+          <div class="form-group">
+            <label for="metaDateRange">期間テキスト</label>
+            <input id="metaDateRange" type="text" placeholder="12/7 (MON) - 12/13 (SUN)">
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="metaVtuberName">配信者名 / チャンネル名</label>
+              <input id="metaVtuberName" type="text" placeholder="〇〇 Ch.">
+            </div>
+            <div class="form-group">
+              <label for="metaHashtag">配信ハッシュタグ</label>
+              <input id="metaHashtag" type="text" placeholder="#〇〇配信">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="metaSnsId">SNS ID（フッター右）</label>
+            <input id="metaSnsId" type="text" placeholder="@your_id">
+          </div>
+          <div class="form-group">
+            <label for="metaFooterNote">フッターメモ / 注意書き</label>
+            <textarea id="metaFooterNote" rows="3" placeholder="※予定は変更になる場合があります。最新情報はXでお知らせします！"></textarea>
+          </div>
+
+          <div class="my-templates-box">
+            <label for="templateNameInput">マイテンプレート管理（ブラウザに複数保存）</label>
+            <div class="template-save-row">
+              <input id="templateNameInput" type="text" maxlength="24" placeholder="例：通常週テンプレ / コラボ週">
+              <button id="saveTemplateBtn" class="btn btn-primary btn-sm" type="button">保存</button>
+            </div>
+            <div id="myTemplatesList" class="placed-stamps-list"></div>
+            <div class="data-actions-row">
+              <button id="exportJsonBtn" class="btn btn-ghost btn-sm" type="button">JSON保存</button>
+              <label class="btn btn-ghost btn-sm file-btn">
+                JSON読込
+                <input id="importJsonInput" type="file" accept="application/json" hidden>
+              </label>
+              <button id="resetBtn" class="btn btn-ghost btn-sm" type="button">初期サンプルに戻す</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- タブ4：立ち絵 -->
+        <section id="panel-character" class="tab-panel" role="tabpanel" hidden>
+          <div class="stamp-hint">
+            立ち絵も<strong>プレビュー上で直接ドラッグ移動・ホイール拡縮</strong>できます。
+          </div>
+          <div class="form-group">
+            <label>立ち絵画像（透過PNG推奨）</label>
+            <div id="charDropzone" class="dropzone">
+              <p id="charFileName">画像をドラッグ＆ドロップ、またはクリックして選択</p>
+              <div class="dropzone-actions">
+                <label class="btn btn-sub btn-sm file-btn">
+                  ファイルを選択
+                  <input id="charFileInput" type="file" accept="image/*" hidden>
+                </label>
+                <button id="sampleCharBtn" class="btn btn-sub btn-sm" type="button" title="サンプル立ち絵で演出を試す">サンプルで試す</button>
+                <button id="extractColorBtn" class="btn btn-accent btn-sm" type="button" title="立ち絵からイメージカラー3色を抽出して背景に反映">立ち絵から自動配色</button>
+                <button id="clearCharBtn" class="btn btn-ghost btn-sm" type="button">クリア</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="sliders-box">
+            <div class="slider-row">
+              <label for="charScale">拡大率 <span id="charScaleVal">100%</span></label>
+              <input id="charScale" type="range" min="0.4" max="2.0" step="0.02" value="1.0">
+            </div>
+            <div class="slider-row">
+              <label for="charOffsetX">左右位置 <span id="charOffsetXVal">0px</span></label>
+              <input id="charOffsetX" type="range" min="-360" max="360" step="4" value="0">
+            </div>
+            <div class="slider-row">
+              <label for="charOffsetY">上下位置 <span id="charOffsetYVal">0px</span></label>
+              <input id="charOffsetY" type="range" min="-300" max="360" step="4" value="0">
+            </div>
+          </div>
+
+          <div class="checks-row">
+            <label class="check-chip"><input id="charOutline" type="checkbox" checked> 白フチ（ステッカー風）</label>
+            <label class="check-chip"><input id="charShadow" type="checkbox" checked> ドロップシャドウ</label>
+            <label class="check-chip"><input id="charAura" type="checkbox" checked> 背後オーラ＆リング</label>
+            <label class="check-chip"><input id="charBottomFade" type="checkbox" checked> 足元ソフトフェード</label>
+            <label class="check-chip"><input id="charNameplate" type="checkbox" checked> 立ち絵ネームプレート</label>
+            <label class="check-chip"><input id="charFlipX" type="checkbox"> 左右反転</label>
+            <label class="check-chip"><input id="charPlaceholder" type="checkbox" checked> 未設定時にガイド枠表示</label>
+          </div>
+        </section>
+
+        <!-- タブ5：背景・模様 -->
+        <section id="panel-background" class="tab-panel" role="tabpanel" hidden>
+          <div class="form-group">
+            <label>配色プリセット（12種）</label>
+            <div id="paletteGrid" class="palette-grid"></div>
+          </div>
+
+          <div class="custom-color-box">
+            <label class="check-chip custom-toggle">
+              <input id="useCustomColors" type="checkbox">
+              推し色カスタム配色を使う
+            </label>
+            <div id="customColorInputs" class="custom-color-row">
+              <label>背景1 <input id="customC1" type="color" value="#ff85b3"></label>
+              <label>背景2 <input id="customC2" type="color" value="#7ee8fa"></label>
+              <label>アクセント <input id="customAccent" type="color" value="#ff4785"></label>
+              <label class="check-chip"><input id="customIsDark" type="checkbox"> ダーク調</label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>背景テクスチャ / 地紋（8種）</label>
+            <div class="chip-grid chip-grid-3" id="textureStyleGroup">
+              <button type="button" data-texture="none" class="choice-btn">なし</button>
+              <button type="button" data-texture="dots" class="choice-btn is-active">ドット網点</button>
+              <button type="button" data-texture="grid" class="choice-btn">方眼グリッド</button>
+              <button type="button" data-texture="stripes" class="choice-btn">斜めストライプ</button>
+              <button type="button" data-texture="checker" class="choice-btn">市松チェック</button>
+              <button type="button" data-texture="paper" class="choice-btn">紙質感</button>
+              <button type="button" data-texture="scanline" class="choice-btn">走査線</button>
+              <button type="button" data-texture="pixelgrid" class="choice-btn">8bitドット</button>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="bgSeed">配置シード</label>
+              <div class="seed-row">
+                <input id="bgSeed" type="number" value="1">
+                <button id="rerollBtn" class="btn btn-sub btn-sm" type="button">再生成</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="patternOpacity">模様の濃さ <span id="patternOpacityVal">85%</span></label>
+              <input id="patternOpacity" type="range" min="0" max="1" step="0.05" value="0.85">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <div class="label-between">
+              <label>背景の模様（全22種 ON / OFF）</label>
+              <div class="mini-links">
+                <button id="patternsAllOn" type="button" class="link-btn">すべてON</button>
+                <button id="patternsAllOff" type="button" class="link-btn">すべてOFF</button>
+              </div>
+            </div>
+            <div id="patternToggles" class="pattern-toggles"></div>
+          </div>
+
+          <div class="form-group">
+            <label>カスタム背景画像（任意）</label>
+            <div class="dropzone dropzone-compact">
+              <span id="bgFileName">未設定（配色グラデーションを使用）</span>
+              <div class="dropzone-actions">
+                <label class="btn btn-sub btn-sm file-btn">
+                  画像を選択
+                  <input id="bgFileInput" type="file" accept="image/*" hidden>
+                </label>
+                <button id="clearBgBtn" class="btn btn-ghost btn-sm" type="button">クリア</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ヘルプ・ショートカットモーダル -->
+  <div id="helpModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="helpModalTitle">使い方＆ショートカット</h2>
+        <button id="closeHelpBtn" class="btn btn-ghost btn-icon" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body">
+        <ul>
+          <li><strong>立ち絵・スタンプの直接操作</strong>：プレビュー画像上でスタンプや立ち絵を直接ドラッグ移動できます。立ち絵エリア上でホイール回転すると拡大率を調整できます。</li>
+          <li><strong>画像コピー</strong>：上部の「画像コピー」を押すとPNG画像をクリップボードへコピーでき、X(Twitter)投稿欄へそのまま貼り付けられます。</li>
+          <li><strong>URL共有</strong>：「URL共有」で現在のデザイン＆予定をURL化してシェアできます（立ち絵・カスタム背景画像は含まれません）。</li>
+          <li><strong>マイテンプレート</strong>：「基本」タブで複数のテンプレートを名前付き保存し、毎週ワンクリックで呼び出せます。</li>
+          <li><strong>ショートカット</strong>：<code>Ctrl+Z</code> 元に戻す ／ <code>Ctrl+Y</code> やり直す ／ <code>?</code> ヘルプ表示 ／ <code>Esc</code> モーダルを閉じる</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- file:// で直接開いても動くよう、ES modules を使わず通常の script で読み込む -->
+  <script src="palettes.js"></script>
+  <script src="patterns.js"></script>
+  <script src="renderer.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

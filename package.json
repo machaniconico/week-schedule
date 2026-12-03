@@ -1,0 +1,13 @@
+{
+  "name": "vtuber-week-schedule-maker",
+  "version": "2.0.0",
+  "description": "Vtuber・配信者向けの1週間スケジュール画像メーカー（PWA対応Webアプリ）",
+  "private": true,
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
