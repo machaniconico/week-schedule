@@ -1315,23 +1315,25 @@
 
     // 時間＋タグ列
     const infoX = x + 180;
-    const timeText = isTbd ? (day.time || '時間未定') : (day.time || '21:00~');
+    const timeText = isTbd ? (day.time || '時間未定') : (day.time || '');
     const timeBg = isSpecial ? pal.ui.specialBorder : isCollab ? '#FF7B54' : pal.ui.timeBg;
     const timeFg = isLightColor(timeBg) ? '#14192E' : '#FFFFFF';
 
-    ctx.fillStyle = timeBg;
-    if (state.layout.cardStyle === 'cyber') {
-      chamferRectPath(ctx, infoX, y + 16, 150, 38, 9);
-    } else {
-      roundRectPath(ctx, infoX, y + 16, 150, 38, 19);
-    }
-    ctx.fill();
-    addHitBox({ kind: 'day-time', dayIdx: idx, x: infoX, y: y + 12, w: 150, h: 44, label: `${day.weekday}曜の時間` });
+    if (timeText) {
+      ctx.fillStyle = timeBg;
+      if (state.layout.cardStyle === 'cyber') {
+        chamferRectPath(ctx, infoX, y + 16, 150, 38, 9);
+      } else {
+        roundRectPath(ctx, infoX, y + 16, 150, 38, 19);
+      }
+      ctx.fill();
 
-    ctx.fillStyle = timeFg;
-    ctx.font = `800 22px ${fonts.display}`;
-    ctx.textAlign = 'center';
-    ctx.fillText(fitSingleLine(ctx, timeText, 134), infoX + 75, y + 36);
+      ctx.fillStyle = timeFg;
+      ctx.font = `800 22px ${fonts.display}`;
+      ctx.textAlign = 'center';
+      ctx.fillText(fitSingleLine(ctx, timeText, 134), infoX + 75, y + 36);
+    }
+    addHitBox({ kind: 'day-time', dayIdx: idx, x: infoX, y: y + 12, w: 150, h: 44, label: `${day.weekday}曜の時間` });
 
     const tagLabel = day.tag || (isCollab ? 'コラボ' : isSpecial ? '特別配信' : isTbd ? 'ゲリラ' : '');
     if (tagLabel) {
@@ -1359,45 +1361,57 @@
       // 上下2枠表示
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `800 24px ${fonts.body}`;
-      ctx.fillText(fitSingleLine(ctx, day.title || '1枠目の予定', contentW), textStartX, y + h * 0.30);
+      if (day.title) {
+        ctx.fillText(fitSingleLine(ctx, day.title, contentW), textStartX, y + h * 0.30);
+      }
       addHitBox({ kind: 'day-title', dayIdx: idx, x: contentX, y: y + 8, w: w - (contentX - x) - 20, h: h * 0.44, label: `${day.weekday}曜 1枠目タイトル` });
 
-      const s2Time = day.secondSlot.time || '23:00~';
-      ctx.fillStyle = pal.ui.headerAccent;
-      ctx.font = `800 18px ${fonts.display}`;
-      const s2tw = ctx.measureText(s2Time).width + 18;
-      roundRectPath(ctx, contentX, y + h * 0.58, s2tw, 28, 14);
-      ctx.fill();
-      ctx.fillStyle = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
-      ctx.textAlign = 'center';
-      ctx.fillText(s2Time, contentX + s2tw / 2, y + h * 0.58 + 15);
-      addHitBox({ kind: 'day-second-time', dayIdx: idx, x: contentX, y: y + h * 0.54, w: s2tw + 4, h: h * 0.40, label: `${day.weekday}曜 2枠目時間` });
+      const s2Time = day.secondSlot.time || '';
+      let s2tw = 0;
+      if (s2Time) {
+        ctx.fillStyle = pal.ui.headerAccent;
+        ctx.font = `800 18px ${fonts.display}`;
+        s2tw = ctx.measureText(s2Time).width + 18;
+        roundRectPath(ctx, contentX, y + h * 0.58, s2tw, 28, 14);
+        ctx.fill();
+        ctx.fillStyle = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.fillText(s2Time, contentX + s2tw / 2, y + h * 0.58 + 15);
+      }
+      addHitBox({ kind: 'day-second-time', dayIdx: idx, x: contentX, y: y + h * 0.54, w: Math.max(s2tw + 4, 88), h: h * 0.40, label: `${day.weekday}曜 2枠目時間` });
 
+      const s2TitleX = s2tw ? contentX + s2tw + 12 : contentX;
       ctx.textAlign = 'left';
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `700 22px ${fonts.body}`;
-      ctx.fillText(fitSingleLine(ctx, day.secondSlot.title || '2枠目の予定', w - (contentX + s2tw + 12 - x) - 28), contentX + s2tw + 12, y + h * 0.58 + 15);
-      addHitBox({ kind: 'day-second-title', dayIdx: idx, x: contentX + s2tw + 8, y: y + h * 0.54, w: w - (contentX + s2tw + 8 - x) - 20, h: h * 0.40, label: `${day.weekday}曜 2枠目タイトル` });
+      if (day.secondSlot.title) {
+        ctx.fillText(fitSingleLine(ctx, day.secondSlot.title, w - (s2TitleX - x) - 28), s2TitleX, y + h * 0.58 + 15);
+      }
+      addHitBox({ kind: 'day-second-title', dayIdx: idx, x: s2tw ? contentX + s2tw + 8 : contentX + 92, y: y + h * 0.54, w: w - ((s2tw ? contentX + s2tw + 8 : contentX + 92) - x) - 20, h: h * 0.40, label: `${day.weekday}曜 2枠目タイトル` });
     } else if (day.note) {
       ctx.fillStyle = pal.ui.textColor;
       ctx.font = `800 29px ${fonts.body}`;
-      ctx.fillText(fitSingleLine(ctx, day.title || '配信予定', contentW), textStartX, y + h * 0.37);
+      if (day.title) {
+        ctx.fillText(fitSingleLine(ctx, day.title, contentW), textStartX, y + h * 0.37);
+      }
       addHitBox({ kind: 'day-title', dayIdx: idx, x: contentX, y: y + 10, w: w - (contentX - x) - 24, h: h * 0.48, label: `${day.weekday}曜のタイトル` });
       ctx.fillStyle = pal.ui.subTextColor;
       ctx.font = `600 20px ${fonts.body}`;
       ctx.fillText(fitSingleLine(ctx, day.note, contentW), textStartX, y + h * 0.74);
       addHitBox({ kind: 'day-note', dayIdx: idx, x: contentX, y: y + h * 0.58, w: w - (contentX - x) - 24, h: h * 0.36, label: `${day.weekday}曜の補足` });
     } else {
-      ctx.fillStyle = pal.ui.textColor;
-      ctx.font = `800 30px ${fonts.body}`;
-      const lines = wrapText(ctx, day.title || '配信予定', contentW, 2);
-      if (lines.length === 1) {
-        ctx.fillText(lines[0], textStartX, y + h / 2 + 1);
-      } else {
-        ctx.font = `800 24px ${fonts.body}`;
-        const lines2 = wrapText(ctx, day.title || '配信予定', contentW, 2);
-        ctx.fillText(lines2[0], textStartX, y + h * 0.34);
-        ctx.fillText(lines2[1] || '', textStartX, y + h * 0.69);
+      if (day.title) {
+        ctx.fillStyle = pal.ui.textColor;
+        ctx.font = `800 30px ${fonts.body}`;
+        const lines = wrapText(ctx, day.title, contentW, 2);
+        if (lines.length === 1) {
+          ctx.fillText(lines[0], textStartX, y + h / 2 + 1);
+        } else {
+          ctx.font = `800 24px ${fonts.body}`;
+          const lines2 = wrapText(ctx, day.title, contentW, 2);
+          ctx.fillText(lines2[0], textStartX, y + h * 0.34);
+          ctx.fillText(lines2[1] || '', textStartX, y + h * 0.69);
+        }
       }
       addHitBox({ kind: 'day-title', dayIdx: idx, x: contentX, y: y + 10, w: w - (contentX - x) - 24, h: h - 20, label: `${day.weekday}曜のタイトル` });
     }
@@ -1440,25 +1454,27 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = isOff ? pal.ui.offText : dayColor;
     ctx.font = `900 ${compact ? 25 : 29}px ${fonts.display}`;
-    ctx.fillText(`${day.date || ''} (${day.weekday})`, x + 36, y + (isTight ? 28 : 34));
+    ctx.fillText(day.date ? `${day.date} (${day.weekday})` : `${day.weekday}曜`, x + 36, y + (isTight ? 28 : 34));
 
     if (!isOff) {
-      const timeText = isTbd ? (day.time || '時間未定') : (day.time || '21:00~');
+      const timeText = isTbd ? (day.time || '時間未定') : (day.time || '');
       const timeBg = isSpecial ? pal.ui.specialBorder : isCollab ? '#FF7B54' : pal.ui.timeBg;
       const timeFg = isLightColor(timeBg) ? '#14192E' : '#FFFFFF';
       ctx.font = `800 ${compact ? 20 : 22}px ${fonts.display}`;
-      const tw = Math.max(compact ? 104 : 124, ctx.measureText(timeText).width + 28);
+      const tw = timeText ? Math.max(compact ? 104 : 124, ctx.measureText(timeText).width + 28) : (compact ? 104 : 124);
       const tx = x + w - tw - 18;
-      ctx.fillStyle = timeBg;
-      if (state.layout.cardStyle === 'cyber') {
-        chamferRectPath(ctx, tx, y + 16, tw, 36, 8);
-      } else {
-        roundRectPath(ctx, tx, y + 16, tw, 36, 18);
+      if (timeText) {
+        ctx.fillStyle = timeBg;
+        if (state.layout.cardStyle === 'cyber') {
+          chamferRectPath(ctx, tx, y + 16, tw, 36, 8);
+        } else {
+          roundRectPath(ctx, tx, y + 16, tw, 36, 18);
+        }
+        ctx.fill();
+        ctx.fillStyle = timeFg;
+        ctx.textAlign = 'center';
+        ctx.fillText(timeText, tx + tw / 2, y + 35);
       }
-      ctx.fill();
-      ctx.fillStyle = timeFg;
-      ctx.textAlign = 'center';
-      ctx.fillText(timeText, tx + tw / 2, y + 35);
       addHitBox({ kind: 'day-time', dayIdx: idx, x: tx, y: y + 12, w: tw, h: 42, label: `${day.weekday}曜の時間` });
 
       const tagLabel = day.tag || (isCollab ? 'コラボ' : isSpecial ? '特別配信' : isTbd ? 'ゲリラ' : '');
@@ -1504,33 +1520,43 @@
       if (day.secondSlot && day.secondSlot.enabled) {
         ctx.fillStyle = pal.ui.textColor;
         ctx.font = `800 ${compact ? 22 : 25}px ${fonts.body}`;
-        ctx.fillText(fitSingleLine(ctx, day.title || '1枠目の予定', w - 48 - pfOff), x + 24 + pfOff, y + topH + 38);
+        if (day.title) {
+          ctx.fillText(fitSingleLine(ctx, day.title, w - 48 - pfOff), x + 24 + pfOff, y + topH + 38);
+        }
         addHitBox({ kind: 'day-title', dayIdx: idx, x: x + 18, y: y + topH + 14, w: w - 36, h: 46, label: `${day.weekday}曜 1枠目タイトル` });
 
-        const s2Time = day.secondSlot.time || '23:00~';
-        ctx.fillStyle = pal.ui.headerAccent;
-        ctx.font = `800 17px ${fonts.display}`;
-        const s2tw = ctx.measureText(s2Time).width + 16;
-        roundRectPath(ctx, x + 24, y + topH + 66, s2tw, 26, 13);
-        ctx.fill();
-        ctx.fillStyle = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
-        ctx.textAlign = 'center';
-        ctx.fillText(s2Time, x + 24 + s2tw / 2, y + topH + 80);
-        addHitBox({ kind: 'day-second-time', dayIdx: idx, x: x + 20, y: y + topH + 62, w: s2tw + 8, h: 36, label: `${day.weekday}曜 2枠目時間` });
+        const s2Time = day.secondSlot.time || '';
+        let s2tw = 0;
+        if (s2Time) {
+          ctx.fillStyle = pal.ui.headerAccent;
+          ctx.font = `800 17px ${fonts.display}`;
+          s2tw = ctx.measureText(s2Time).width + 16;
+          roundRectPath(ctx, x + 24, y + topH + 66, s2tw, 26, 13);
+          ctx.fill();
+          ctx.fillStyle = isLightColor(pal.ui.headerAccent) ? '#14192E' : '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.fillText(s2Time, x + 24 + s2tw / 2, y + topH + 80);
+        }
+        addHitBox({ kind: 'day-second-time', dayIdx: idx, x: x + 20, y: y + topH + 62, w: Math.max(s2tw + 8, 84), h: 36, label: `${day.weekday}曜 2枠目時間` });
 
+        const s2TitleX = s2tw ? x + 34 + s2tw : x + 24;
         ctx.textAlign = 'left';
         ctx.fillStyle = pal.ui.textColor;
         ctx.font = `700 ${compact ? 20 : 22}px ${fonts.body}`;
-        ctx.fillText(fitSingleLine(ctx, day.secondSlot.title || '2枠目の予定', w - 58 - s2tw), x + 34 + s2tw, y + topH + 80);
-        addHitBox({ kind: 'day-second-title', dayIdx: idx, x: x + 30 + s2tw, y: y + topH + 62, w: w - 48 - s2tw, h: 36, label: `${day.weekday}曜 2枠目タイトル` });
+        if (day.secondSlot.title) {
+          ctx.fillText(fitSingleLine(ctx, day.secondSlot.title, w - (s2TitleX - x) - 24), s2TitleX, y + topH + 80);
+        }
+        addHitBox({ kind: 'day-second-title', dayIdx: idx, x: s2tw ? x + 30 + s2tw : x + 104, y: y + topH + 62, w: w - ((s2tw ? x + 30 + s2tw : x + 104) - x) - 18, h: 36, label: `${day.weekday}曜 2枠目タイトル` });
       } else {
-        ctx.fillStyle = pal.ui.textColor;
-        ctx.font = `800 ${isTight ? 23 : compact ? 25 : 29}px ${fonts.body}`;
-        const lines = wrapText(ctx, day.title || '配信予定', w - 48 - pfOff, isTight && day.note ? 1 : 2);
-        const line1Y = y + topH + (isTight ? 32 : lines.length > 1 ? 40 : 48);
-        ctx.fillText(lines[0] || '', x + 24 + pfOff, line1Y);
-        if (lines[1]) {
-          ctx.fillText(lines[1], x + 24 + pfOff, line1Y + 32);
+        if (day.title) {
+          ctx.fillStyle = pal.ui.textColor;
+          ctx.font = `800 ${isTight ? 23 : compact ? 25 : 29}px ${fonts.body}`;
+          const lines = wrapText(ctx, day.title, w - 48 - pfOff, isTight && day.note ? 1 : 2);
+          const line1Y = y + topH + (isTight ? 32 : lines.length > 1 ? 40 : 48);
+          ctx.fillText(lines[0] || '', x + 24 + pfOff, line1Y);
+          if (lines[1]) {
+            ctx.fillText(lines[1], x + 24 + pfOff, line1Y + 32);
+          }
         }
         addHitBox({ kind: 'day-title', dayIdx: idx, x: x + 16, y: y + topH + 12, w: w - 32, h: day.note ? (h - topH - 46) : (h - topH - 20), label: `${day.weekday}曜のタイトル` });
         if (day.note) {

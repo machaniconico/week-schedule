@@ -47,7 +47,7 @@
           <option value="1080x1080">1:1 正方形 (1080×1080)</option>
         </select>
       </label>
-      <button id="copyPostBtn" class="btn btn-sub" type="button" title="X(Twitter)投稿用の予定テキストをコピー">X投稿文</button>
+      <button id="copyPostBtn" class="btn btn-sub" type="button" title="X(Twitter)投稿文を入力・確認・コピー">X投稿文を作成</button>
       <button id="copyImageBtn" class="btn btn-sub" type="button" title="スケジュール画像をクリップボードにコピー（そのままXに貼り付け可能）">画像コピー</button>
       <button id="shareUrlBtn" class="btn btn-ghost" type="button" title="現在の設定を共有URLとしてコピー">URL共有</button>
       <button id="installPwaBtn" class="btn btn-accent" type="button" hidden>アプリ導入</button>
@@ -220,6 +220,13 @@
               </div>
             </div>
           </div>
+          <div class="x-post-banner">
+            <div class="x-post-banner-text">
+              <strong>X (Twitter) 投稿文</strong>
+              <span>予定から自動生成して自由に編集・コピーできます</span>
+            </div>
+            <button id="openXPostFromScheduleBtn" class="btn btn-accent btn-sm" type="button">投稿文を入力</button>
+          </div>
           <div id="daysEditor" class="days-editor"></div>
         </section>
 
@@ -330,7 +337,7 @@
                 JSON読込
                 <input id="importJsonInput" type="file" accept="application/json" hidden>
               </label>
-              <button id="resetBtn" class="btn btn-ghost btn-sm" type="button">初期サンプルに戻す</button>
+              <button id="resetBtn" class="btn btn-ghost btn-sm" type="button">初期状態にリセット</button>
             </div>
           </div>
         </section>
@@ -458,6 +465,30 @@
       </div>
     </aside>
   </main>
+
+  <!-- X(Twitter)投稿文エディタモーダル -->
+  <div id="xPostModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="xPostModalTitle">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <h2 id="xPostModalTitle">X (Twitter) 投稿文を入力・コピー</h2>
+        <button id="closeXPostBtn" class="btn btn-ghost btn-icon" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body x-post-modal-body">
+        <div class="x-post-toolbar">
+          <span class="x-post-hint">自由に書き換えできます（入力内容は自動保存されます）</span>
+          <button id="regenerateXPostBtn" class="btn btn-sub btn-sm" type="button">予定から自動生成</button>
+        </div>
+        <textarea id="xPostTextarea" class="x-post-textarea" rows="10" placeholder="ここにX(Twitter)へ投稿する文章を入力してください…&#10;「予定から自動生成」を押すと、入力済みのスケジュールから文章を作成します。"></textarea>
+        <div class="x-post-footer">
+          <span id="xPostCharCount" class="x-post-count">0 文字</span>
+          <div class="x-post-actions">
+            <button id="openXIntentBtn" class="btn btn-sub" type="button" title="この文章を入れてXの投稿画面を開きます">Xの投稿画面を開く</button>
+            <button id="copyXPostTextBtn" class="btn btn-primary" type="button">投稿文をコピー</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ヘルプ・ショートカットモーダル -->
   <div id="helpModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">

@@ -61,11 +61,12 @@
       activeThemeId: 'pop-live',
       meta: {
         title: 'WEEKLY SCHEDULE',
-        dateRange: '12/7 (MON) - 12/13 (SUN)',
+        dateRange: '',
         vtuberName: '星野みらい Ch.',
         hashtag: '#みらいらいぶ',
         snsId: '@hoshino_mirai',
         footerNote: '※予定は変更になる場合があります。最新情報はXでお知らせします！',
+        xPostText: '',
         fontStyle: 'pop',
         titleStyle: 'normal',
       },
@@ -118,15 +119,17 @@
           triangle: true,
         }),
       },
-      days: [
-        { weekday: '月', date: '12/7', status: 'stream', time: '21:00~', tag: '雑談', title: '今週の予定トーク＆まったり作業雑談！', note: '', platform: 'youtube', secondSlot: { enabled: false, time: '23:00~', title: '' } },
-        { weekday: '火', date: '12/8', status: 'stream', time: '22:00~', tag: 'ゲーム', title: '新作インディーゲーム初見プレイ', note: 'ネタバレ注意！', platform: 'youtube', secondSlot: { enabled: false, time: '23:00~', title: '' } },
-        { weekday: '水', date: '12/9', status: 'off', time: '', tag: '', title: 'おやすみ / OFF', note: '動画制作＆充電Day', platform: 'none', secondSlot: { enabled: false, time: '', title: '' } },
-        { weekday: '木', date: '12/10', status: 'stream', time: '21:00~', tag: '歌枠', title: 'リクエストOK！冬のアニソン歌枠♪', note: '', platform: 'youtube', secondSlot: { enabled: false, time: '23:00~', title: '' } },
-        { weekday: '金', date: '12/11', status: 'collab', time: '21:30~', tag: 'コラボ', title: '協力マルチゲームでわちゃわちゃ！', note: 'w/ 仲良しメンバー', platform: 'twitch', secondSlot: { enabled: false, time: '23:30~', title: '' } },
-        { weekday: '土', date: '12/12', status: 'tbd', time: '14:00~', tag: '参加型', title: '昼の参加型ゲーム配信！', note: '', platform: 'youtube', secondSlot: { enabled: true, time: '22:00~', title: '夜のまったりメン限雑談' } },
-        { weekday: '日', date: '12/13', status: 'special', time: '20:00~', tag: '記念', title: 'チャンネル登録ありがとう記念配信！', note: '重大告知ありかも…？', platform: 'premiere', secondSlot: { enabled: false, time: '', title: '' } },
-      ],
+      days: WEEKDAYS_JP.map((weekday) => ({
+        weekday,
+        date: '',
+        status: 'stream',
+        time: '',
+        tag: '',
+        title: '',
+        note: '',
+        platform: 'none',
+        secondSlot: { enabled: false, time: '', title: '' },
+      })),
       stamps: [],
     };
   }
@@ -1232,22 +1235,29 @@
       }
     });
 
-    // X(Twitter)投稿用テキスト自動生成＆コピー
-    document.getElementById('copyPostBtn').addEventListener('click', () => {
+    // X(Twitter)投稿文エディタモーダル（自動生成・自由編集・コピー・X投稿画面起動）
+    function generateXPostText() {
       const lines = [
         `📅 ${state.meta.title || '今週の配信スケジュール'}`,
         state.meta.dateRange ? `【${state.meta.dateRange}】` : '',
         '',
       ];
       state.days.forEach((d) => {
+        const dayPrefix = d.date ? `${d.date}(${d.weekday})` : `(${d.weekday})`;
         if (d.status === 'off') {
-          lines.push(`${d.date}(${d.weekday}) おやすみ${d.note ? `（${d.note}）` : ''}`);
-        } else {
-          const mark = d.status === 'special' ? '★' : d.status === 'collab' ? '🤝' : '・';
-          lines.push(`${d.date}(${d.weekday}) ${d.time || ''} ${mark}${d.title || '配信予定'}`);
-          if (d.secondSlot && d.secondSlot.enabled && d.secondSlot.title) {
-            lines.push(`　　　　 ${d.secondSlot.time || ''} ・${d.secondSlot.title}`);
-          }
+          lines.push(`${dayPrefix} おやすみ${d.note ? `（${d.note}）` : ''}`);
+          return;
+        }
+        const hasMain = Boolean(d.time || d.title || d.note);
+        const hasSecond = Boolean(d.secondSlot && d.secondSlot.enabled && (d.secondSlot.time || d.secondSlot.title));
+        if (!hasMain && !hasSecond) return;
+
+        const mark = d.status === 'special' ? '★' : d.status === 'collab' ? '🤝' : '・';
+        const timePart = d.time ? `${d.time} ` : '';
+        lines.push(`${dayPrefix} ${timePart}${mark}${d.title || '配信予定'}`);
+        if (hasSecond) {
+          const s2Time = d.secondSlot.time ? `${d.secondSlot.time} ` : '';
+          lines.push(`　　 ${s2Time}・${d.secondSlot.title || '配信予定'}`);
         }
       });
       lines.push('');
@@ -1255,22 +1265,98 @@
       const tags = [state.meta.hashtag, state.meta.vtuberName ? `#${state.meta.vtuberName.replace(/\s+/g, '')}` : ''].filter(Boolean).join(' ');
       if (tags) lines.push(tags);
 
-      const postText = lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n');
+      return lines.filter((l, i, arr) => !(l === '' && arr[i - 1] === '')).join('\n').trim();
+    }
+
+    const xPostModal = document.getElementById('xPostModal');
+    const xPostTextarea = document.getElementById('xPostTextarea');
+    const xPostCharCount = document.getElementById('xPostCharCount');
+
+    function updateXPostCharCount() {
+      if (!xPostTextarea || !xPostCharCount) return;
+      const len = Array.from(xPostTextarea.value).length;
+      xPostCharCount.textContent = `${len} / 140 文字目安`;
+      xPostCharCount.classList.toggle('is-over', len > 140);
+    }
+
+    function openXPostModal() {
+      if (!xPostModal || !xPostTextarea) return;
+      if (!state.meta.xPostText) {
+        xPostTextarea.value = generateXPostText();
+      } else {
+        xPostTextarea.value = state.meta.xPostText;
+      }
+      updateXPostCharCount();
+      xPostModal.hidden = false;
+      requestAnimationFrame(() => xPostTextarea.focus());
+    }
+
+    function closeXPostModal() {
+      if (xPostModal) xPostModal.hidden = true;
+    }
+
+    function copyTextToClipboard(text, successMsg) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(postText).then(
-          () => showToast('X投稿用テキストをコピーしました'),
+        navigator.clipboard.writeText(text).then(
+          () => showToast(successMsg),
           () => showToast('コピーに失敗しました')
         );
       } else {
         const ta = document.createElement('textarea');
-        ta.value = postText;
+        ta.value = text;
         document.body.appendChild(ta);
         ta.select();
         document.execCommand('copy');
         ta.remove();
-        showToast('X投稿用テキストをコピーしました');
+        showToast(successMsg);
       }
-    });
+    }
+
+    document.getElementById('copyPostBtn').addEventListener('click', openXPostModal);
+    const openXFromScheduleBtn = document.getElementById('openXPostFromScheduleBtn');
+    if (openXFromScheduleBtn) {
+      openXFromScheduleBtn.addEventListener('click', openXPostModal);
+    }
+    const closeXPostBtn = document.getElementById('closeXPostBtn');
+    if (closeXPostBtn) {
+      closeXPostBtn.addEventListener('click', closeXPostModal);
+    }
+    if (xPostModal) {
+      xPostModal.addEventListener('click', (e) => {
+        if (e.target === xPostModal) closeXPostModal();
+      });
+    }
+    if (xPostTextarea) {
+      xPostTextarea.addEventListener('input', () => {
+        state.meta.xPostText = xPostTextarea.value;
+        updateXPostCharCount();
+        saveState();
+      });
+    }
+    const regenerateXPostBtn = document.getElementById('regenerateXPostBtn');
+    if (regenerateXPostBtn) {
+      regenerateXPostBtn.addEventListener('click', () => {
+        const text = generateXPostText();
+        xPostTextarea.value = text;
+        state.meta.xPostText = text;
+        updateXPostCharCount();
+        saveState();
+        showToast('現在の予定から投稿文を生成しました');
+      });
+    }
+    const copyXPostTextBtn = document.getElementById('copyXPostTextBtn');
+    if (copyXPostTextBtn) {
+      copyXPostTextBtn.addEventListener('click', () => {
+        copyTextToClipboard(xPostTextarea.value, 'X投稿用テキストをコピーしました');
+      });
+    }
+    const openXIntentBtn = document.getElementById('openXIntentBtn');
+    if (openXIntentBtn) {
+      openXIntentBtn.addEventListener('click', () => {
+        const url = `https://x.com/intent/tweet?text=${encodeURIComponent(xPostTextarea.value)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      });
+    }
 
     // 立ち絵から推し色自動抽出
     document.getElementById('extractColorBtn').addEventListener('click', () => {
@@ -1368,7 +1454,10 @@
       if (e.target === helpModal) toggleHelp(false);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !helpModal.hidden) toggleHelp(false);
+      if (e.key === 'Escape') {
+        if (xPostModal && !xPostModal.hidden) closeXPostModal();
+        if (!helpModal.hidden) toggleHelp(false);
+      }
       if (e.key === '?' && e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
         toggleHelp(helpModal.hidden);
       }
@@ -1707,7 +1796,7 @@
 
     // 初期化
     document.getElementById('resetBtn').addEventListener('click', () => {
-      if (!window.confirm('入力内容を初期サンプルに戻しますか？')) return;
+      if (!window.confirm('入力内容を初期状態にリセットしますか？')) return;
       state = createDefaultState();
       assets.charImage = null;
       assets.bgImage = null;
@@ -1715,7 +1804,7 @@
       document.getElementById('bgFileName').textContent = '未設定（配色グラデーションを使用）';
       syncFormFromState();
       render();
-      showToast('初期サンプルに戻しました');
+      showToast('初期状態にリセットしました');
     });
   }
 
