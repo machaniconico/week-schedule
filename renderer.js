@@ -1585,7 +1585,7 @@
 
     ctx.fillStyle = pal.ui.textColor;
     ctx.font = `600 20px ${fonts.body}`;
-    const memoLines = wrapText(ctx, state.meta.footerNote || '予定は変更になる場合があります。最新情報はXでお知らせします！', w - 48, 3);
+    const memoLines = state.meta.footerNote ? wrapText(ctx, state.meta.footerNote, w - 48, 3) : [];
     memoLines.forEach((line, i) => {
       ctx.fillText(line, x + 24, y + 74 + i * 30);
     });
@@ -1608,7 +1608,7 @@
     ctx.font = `600 20px ${fonts.body}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const leftText = state.meta.footerNote || '※配信予定は変更になる場合があります';
+    const leftText = state.meta.footerNote || '';
     ctx.fillText(fitSingleLine(ctx, leftText, w * 0.68), x + 26, y + h / 2 + 1);
 
     if (state.meta.snsId) {

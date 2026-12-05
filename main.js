@@ -1,6 +1,6 @@
 // Vtuber 週間スケジュール画像メーカー メインコントローラー v2
 (function () {
-  const STORAGE_KEY = 'vtuber_week_schedule_v2';
+  const STORAGE_KEY = 'vtuber_week_schedule_v3';
   const TEMPLATES_KEY = 'vtuber_week_schedule_templates_v1';
   const WEEKDAYS_JP = ['月', '火', '水', '木', '金', '土', '日'];
   const WEEKDAYS_EN = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -62,10 +62,10 @@
       meta: {
         title: 'WEEKLY SCHEDULE',
         dateRange: '',
-        vtuberName: '星野みらい Ch.',
-        hashtag: '#みらいらいぶ',
-        snsId: '@hoshino_mirai',
-        footerNote: '※予定は変更になる場合があります。最新情報はXでお知らせします！',
+        vtuberName: '',
+        hashtag: '',
+        snsId: '',
+        footerNote: '',
         xPostText: '',
         fontStyle: 'pop',
         titleStyle: 'normal',
