@@ -736,7 +736,12 @@
     state.stamps.forEach((st, i) => {
       const item = document.createElement('div');
       item.className = `placed-stamp-item${st.id === selectedStampId ? ' is-active' : ''}`;
-      item.innerHTML = `<span>#${i + 1} ${st.label || 'スタンプ'}</span><span>${st.size}px</span>`;
+      const labelSpan = document.createElement('span');
+      labelSpan.textContent = `#${i + 1} ${st.label || 'スタンプ'}`;
+      const sizeSpan = document.createElement('span');
+      sizeSpan.textContent = `${Number(st.size) || 0}px`;
+      item.appendChild(labelSpan);
+      item.appendChild(sizeSpan);
       item.addEventListener('click', () => {
         selectedStampId = st.id;
         syncStampControls();
